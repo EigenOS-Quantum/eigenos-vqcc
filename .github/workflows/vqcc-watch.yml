@@ -1,0 +1,49 @@
+# VQCC watch - free cloud watchdog for the Kaggle VQCC competition.
+#
+# Runs on GitHub's own runners. Costs no Kaggle compute credits, no money,
+# and nothing of yours. It only READS the competition and warns you.
+#
+# To install: copy this file into your repo at  .github/workflows/vqcc-watch.yml
+# and copy watch.py to the root of the same repo. Then add the repo secret
+# KAGGLE_TOKEN (Settings -> Secrets and variables -> Actions).
+name: VQCC watch
+
+on:
+  schedule:
+    # every 30 minutes, off the hour so it does not join the cron stampede
+    - cron: '13,43 * * * *'
+  workflow_dispatch:      # you can also run it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vqcc-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Watch the competition
+        env:
+          KAGGLE_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
+          OUR_TEAM: EigenOS
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python3 watch.py
+
+      - name: Keep the status file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vqcc-watch-status
+          path: |
+            watch-status.json
+            watch-status.json.prev
+          retention-days: 30
